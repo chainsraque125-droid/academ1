@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+PyJWT
+python-dotenv
+requests
