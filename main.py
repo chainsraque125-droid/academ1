@@ -1,13 +1,14 @@
-
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
+import hashlib
 import hmac
 import jwt
 import os
+import mysql.connector
 
 # =====================================
 # CONFIGURACION
@@ -18,13 +19,19 @@ load_dotenv()
 app = FastAPI(title="API de Matrices")
 
 CLAVE = os.getenv("CLAVE_SECRETA")
-USUARIO = os.getenv("API_USUARIO")
-PASSWORD = os.getenv("API_PASSWORD")
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST"),
+    "port": int(os.getenv("DB_PORT", "3306")),
+    "user": os.getenv("DB_USER"),
+    "password": os.getenv("DB_PASSWORD"),
+    "database": os.getenv("DB_NAME"),
+    "connection_timeout": 10,
+}
 ALGORITMO = "HS256"
 
-if not (CLAVE and USUARIO and PASSWORD):
+if not (CLAVE and all(DB_CONFIG[k] for k in ("host", "user", "password", "database"))):
     raise RuntimeError(
-        "Faltan variables de entorno: CLAVE_SECRETA, API_USUARIO y API_PASSWORD."
+        "Faltan variables de entorno: CLAVE_SECRETA, DB_HOST, DB_USER, DB_PASSWORD y DB_NAME."
     )
 
 # Permite que index.html (abierto desde otro origen) llame a la API
@@ -54,13 +61,33 @@ class MatricesInput(BaseModel):
 # LOGIN: GENERAR TOKEN
 # =====================================
 
+def buscar_hash(usuario: str):
+    conn = mysql.connector.connect(**DB_CONFIG)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT psw_hash FROM usuarios WHERE usuario = %s", (usuario,))
+        fila = cursor.fetchone()
+        cursor.close()
+        return fila[0] if fila else None
+    finally:
+        conn.close()
+
+
 @app.post("/login")
 def login(datos: Login):
 
-    usuario_ok = hmac.compare_digest(datos.usuario.encode("utf-8"), USUARIO.encode("utf-8"))
-    password_ok = hmac.compare_digest(datos.psw.encode("utf-8"), PASSWORD.encode("utf-8"))
+    try:
+        hash_guardado = buscar_hash(datos.usuario)
+    except mysql.connector.Error:
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo conectar con la base de datos."
+        )
 
-    if not (usuario_ok and password_ok):
+    hash_enviado = hashlib.sha256(datos.psw.encode("utf-8")).hexdigest()
+
+    # Si el usuario no existe se compara con un valor vacío para no dar pistas
+    if not hmac.compare_digest(hash_enviado, hash_guardado or ""):
         raise HTTPException(
             status_code=401,
             detail="Usuario o contraseña incorrectos"
