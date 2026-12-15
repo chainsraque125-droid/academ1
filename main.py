@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import os
-import secrets
 
 import jwt
 import mysql.connector
@@ -78,29 +77,13 @@ def ejecutar(sql, params=(), consulta=False):
         con.close()
 
 
-def crear_tabla():
-    ejecutar(
-        """
-        CREATE TABLE IF NOT EXISTS usuarios_api (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            usuario VARCHAR(50) NOT NULL UNIQUE,
-            sal VARCHAR(64) NOT NULL,
-            clave_hash VARCHAR(128) NOT NULL
-        )
-        """
-    )
+ALGORITMOS_HASH = {32: "md5", 40: "sha1", 64: "sha256", 128: "sha512"}
 
 
-def hashear(psw, sal):
-    return hashlib.scrypt(psw.encode(), salt=bytes.fromhex(sal), n=2**14, r=8, p=1).hex()
-
-
-@app.on_event("startup")
-def al_iniciar():
-    try:
-        crear_tabla()
-    except Exception as e:
-        print("Aviso: no se pudo preparar la tabla:", e)
+def hashear(psw, largo=64):
+    """Hash hexadecimal de la contraseña; el algoritmo se elige por el largo del hash guardado."""
+    nombre = ALGORITMOS_HASH.get(largo, "sha256")
+    return hashlib.new(nombre, psw.encode("utf-8")).hexdigest()
 
 # =====================================
 # MODELOS
@@ -292,13 +275,12 @@ def inicio():
 def registro(datos: Login):
     if len(datos.usuario) < 3 or len(datos.psw) < 6:
         raise HTTPException(400, "Usuario minimo 3 caracteres y contraseña minimo 6.")
-    existe = ejecutar("SELECT id FROM usuarios_api WHERE usuario=%s", (datos.usuario,), consulta=True)
+    existe = ejecutar("SELECT id FROM usuarios WHERE usuario=%s", (datos.usuario,), consulta=True)
     if existe:
         raise HTTPException(409, "Ese usuario ya existe.")
-    sal = secrets.token_hex(16)
     ejecutar(
-        "INSERT INTO usuarios_api (usuario, sal, clave_hash) VALUES (%s, %s, %s)",
-        (datos.usuario, sal, hashear(datos.psw, sal)),
+        "INSERT INTO usuarios (usuario, psw_hash) VALUES (%s, %s)",
+        (datos.usuario, hashear(datos.psw)),
     )
     return {"mensaje": "Usuario creado"}
 
@@ -306,11 +288,12 @@ def registro(datos: Login):
 @app.post("/login")
 def login(datos: Login):
     fila = ejecutar(
-        "SELECT sal, clave_hash FROM usuarios_api WHERE usuario=%s",
+        "SELECT psw_hash FROM usuarios WHERE usuario=%s",
         (datos.usuario,),
         consulta=True,
     )
-    if not fila or not hmac.compare_digest(hashear(datos.psw, fila[0]), fila[1]):
+    guardado = (fila[0] or "").strip().lower() if fila else ""
+    if not guardado or not hmac.compare_digest(hashear(datos.psw, len(guardado)), guardado):
         raise HTTPException(401, "Usuario o contraseña incorrectos")
 
     token = jwt.encode(
@@ -354,9 +337,7 @@ def multiplicar_matrices(datos: MatricesInput, usuario: str = Depends(verificar_
     C = [[sum(A[i][k] * B[k][j] for k in range(columnas_a)) for j in range(columnas_b)]
          for i in range(filas_a)]
 
-    return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}
-
-    C = [[sum(A[i][k] * B[k][j] for k in range(columnas_a)) for j in range(columnas_b)]
+    return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}as_b)]
          for i in range(filas_a)]
 
     return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}
