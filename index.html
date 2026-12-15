@@ -1,166 +1,59 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Multiplicar matrices</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 500px; margin: 30px auto; padding: 0 15px; }
-    h1 { font-size: 24px; }
-    input, textarea { width: 100%; padding: 8px; margin: 5px 0 15px; box-sizing: border-box; font-size: 16px; }
-    textarea { font-family: monospace; height: 90px; }
-    button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
-    #mensaje { color: red; margin-top: 10px; }
-    #resultado { background: #f0f0f0; padding: 10px; font-size: 18px; }
-    #pantalla-calculadora { display: none; }
-  </style>
-</head>
 <body>
+<h2>Multiplicar matrices</h2>
 
-  <h1>Multiplicar matrices</h1>
+<div id="login">
+  <input id="u" placeholder="Usuario"><br>
+  <input id="p" type="password" placeholder="Contraseña"><br>
+  <button onclick="entrar()">Entrar</button>
+</div>
 
-  <!-- PANTALLA 1: LOGIN -->
-  <div id="pantalla-login">
-    <h2>Iniciar sesión</h2>
-
-    <label>Usuario</label>
-    <input type="text" id="usuario">
-
-    <label>Contraseña</label>
-    <input type="password" id="password">
-
-    <button onclick="iniciarSesion()">Entrar</button>
-  </div>
-
-  <!-- PANTALLA 2: CALCULADORA -->
-  <div id="pantalla-calculadora">
-    <h2>Calculadora</h2>
-    <p>Escribe una fila por línea y separa los números con espacios.</p>
-
-    <label>Matriz A</label>
-    <textarea id="matrizA">1 2
+<div id="calc" hidden>
+  <textarea id="a" rows="3">1 2
 3 4</textarea>
+  <textarea id="b" rows="3">5 6
+7 8</textarea><br>
+  <button onclick="multiplicar()">Calcular</button>
+  <pre id="res"></pre>
+</div>
 
-    <label>Matriz B</label>
-    <textarea id="matrizB">5 6
-7 8</textarea>
+<p id="msg" style="color:red"></p>
 
-    <button onclick="multiplicar()">Calcular</button>
-    <button onclick="salir()">Salir</button>
+<script>
+const API = "https://probando-api-koex.onrender.com";
+let token = "";
+const $ = id => document.getElementById(id);
 
-    <h3>Resultado</h3>
-    <pre id="resultado">Aquí aparecerá el resultado</pre>
-  </div>
+async function pedir(ruta, datos) {
+  $("msg").innerText = "";
+  try {
+    const r = await fetch(API + ruta, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify(datos)
+    });
+    const d = await r.json();
+    if (r.ok) return d;
+    $("msg").innerText = typeof d.detail === "string" ? d.detail : "Datos inválidos";
+  } catch {
+    $("msg").innerText = "No se pudo conectar. Espera 1 minuto y reintenta.";
+  }
+}
 
-  <p id="mensaje"></p>
+async function entrar() {
+  const d = await pedir("/login", { usuario: $("u").value, psw: $("p").value });
+  if (!d) return;
+  token = d.access_token;
+  $("login").hidden = true;
+  $("calc").hidden = false;
+}
 
-  <script>
-    // Dirección de tu API en Render
-    var URL_API = "https://probando-api-koex.onrender.com";
-
-    // Aquí se guarda el token después de iniciar sesión
-    var token = "";
-
-    function mostrarMensaje(texto) {
-      document.getElementById("mensaje").innerText = texto;
-    }
-
-    // Convierte el texto del cuadro en una lista de listas de números
-    function leerMatriz(texto) {
-      var filas = texto.trim().split("\n");
-      var matriz = [];
-      for (var i = 0; i < filas.length; i++) {
-        var numeros = filas[i].trim().split(/\s+/);
-        var fila = [];
-        for (var j = 0; j < numeros.length; j++) {
-          var n = Number(numeros[j]);
-          if (numeros[j] === "" || isNaN(n)) { return null; }
-          fila.push(n);
-        }
-        matriz.push(fila);
-      }
-      return matriz;
-    }
-
-    // ---------- LOGIN ----------
-    async function iniciarSesion() {
-      mostrarMensaje("");
-
-      var usuario = document.getElementById("usuario").value;
-      var password = document.getElementById("password").value;
-
-      try {
-        var respuesta = await fetch(URL_API + "/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ usuario: usuario, psw: password })
-        });
-
-        var datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-          mostrarMensaje(typeof datos.detail === "string" ? datos.detail : "Escribe tu usuario y contraseña.");
-          return;
-        }
-
-        token = datos.access_token;
-        document.getElementById("pantalla-login").style.display = "none";
-        document.getElementById("pantalla-calculadora").style.display = "block";
-
-      } catch (error) {
-        mostrarMensaje("No se pudo conectar con la API. Si es la primera vez, espera ~1 minuto (Render despierta el servidor) e intenta de nuevo.");
-      }
-    }
-
-    // ---------- MULTIPLICAR ----------
-    async function multiplicar() {
-      mostrarMensaje("");
-
-      var matrizA = leerMatriz(document.getElementById("matrizA").value);
-      var matrizB = leerMatriz(document.getElementById("matrizB").value);
-
-      if (matrizA === null || matrizB === null) {
-        mostrarMensaje("Las matrices solo pueden tener números separados por espacios.");
-        return;
-      }
-
-      try {
-        var respuesta = await fetch(URL_API + "/multiplicar", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + token
-          },
-          body: JSON.stringify({ matriz_a: matrizA, matriz_b: matrizB })
-        });
-
-        var datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-          mostrarMensaje(typeof datos.detail === "string" ? datos.detail : "Revisa que solo hayas escrito números.");
-          return;
-        }
-
-        var texto = "Tamaño: " + datos.dimensiones + "\n\n";
-        for (var i = 0; i < datos.resultado.length; i++) {
-          texto += datos.resultado[i].join("   ") + "\n";
-        }
-        document.getElementById("resultado").innerText = texto;
-
-      } catch (error) {
-        mostrarMensaje("No se pudo conectar con la API.");
-      }
-    }
-
-    // ---------- SALIR ----------
-    function salir() {
-      token = "";
-      document.getElementById("pantalla-calculadora").style.display = "none";
-      document.getElementById("pantalla-login").style.display = "block";
-      document.getElementById("password").value = "";
-      document.getElementById("resultado").innerText = "Aquí aparecerá el resultado";
-    }
-  </script>
-
+async function multiplicar() {
+  const leer = t => t.trim().split("\n").map(f => f.trim().split(/\s+/).map(Number));
+  const d = await pedir("/multiplicar", { matriz_a: leer($("a").value), matriz_b: leer($("b").value) });
+  if (d) $("res").innerText = d.resultado.map(f => f.join("  ")).join("\n");
+}
+</script>
 </body>
 </html>
