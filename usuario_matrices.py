@@ -1,6 +1,6 @@
 import requests
 
-URL = "https://probando-api-koex.onrender.com"  
+URL = "https://academ1.onrender.com"  
 
 # =====================================
 # FUNCION PARA LEER UNA MATRIZ
