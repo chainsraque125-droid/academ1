@@ -1,10 +1,7 @@
-import requests
+mport requests
 
-URL = "https://academ1.onrender.com"  
+URL = "https://academ1.onrender.com"
 
-# =====================================
-# FUNCION PARA LEER UNA MATRIZ
-# =====================================
 
 def mensaje_error(respuesta):
     try:
@@ -32,56 +29,40 @@ def leer_matriz(nombre):
                 print("  Solo se permiten números.")
     return matriz
 
-# =====================================
+
 # 1. INICIAR SESION
-# =====================================
-
 print("BIENVENIDO AL SISTEMA DE MATRICES")
-
 usuario = input("Ingrese usuario: ")
 psw = input("Contraseña: ")
 
-respuesta = requests.post(
-    f"{URL}/login",
-    json={"usuario": usuario, "psw": psw},
-    timeout=90
-)
-
+respuesta = requests.post(f"{URL}/login", json={"usuario": usuario, "psw": psw}, timeout=90)
 if respuesta.status_code != 200:
     print("Error:", mensaje_error(respuesta))
     exit()
 
 token = respuesta.json()["access_token"]
+headers = {"Authorization": f"Bearer {token}"}
 print("\nINICIO DE SESION EXITOSO")
 
-# =====================================
-# 2. CONFIGURAR TOKEN
-# =====================================
+# 2. DATOS DEL USUARIO
+yo = requests.get(f"{URL}/credenciales", headers=headers, timeout=90).json()
+print(f"Usuario: {yo['username']} (id {yo['id']})")
 
-headers = {
-    "Authorization": f"Bearer {token}"
-}
-
-# =====================================
 # 3. MULTIPLICAR MATRICES
-# =====================================
-
 matriz_a = leer_matriz("A")
 matriz_b = leer_matriz("B")
 
 respuesta = requests.post(
-    f"{URL}/multiplicar",
+    f"{URL}/multiplica",
     headers=headers,
     json={"matriz_a": matriz_a, "matriz_b": matriz_b},
-    timeout=90
+    timeout=90,
 )
-
 if respuesta.status_code != 200:
     print("\nError:", mensaje_error(respuesta))
     exit()
 
 datos = respuesta.json()
-
 print("\nRESULTADO A x B")
 print("  - Dimensiones =", datos["dimensiones"])
 for fila in datos["resultado"]:
