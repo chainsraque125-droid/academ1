@@ -3,4 +3,4 @@ uvicorn
 pydantic
 python-dotenv
 PyJWT
-requests
+mysql-connector-python
