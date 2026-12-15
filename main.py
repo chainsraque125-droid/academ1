@@ -337,7 +337,7 @@ def multiplicar_matrices(datos: MatricesInput, usuario: str = Depends(verificar_
     C = [[sum(A[i][k] * B[k][j] for k in range(columnas_a)) for j in range(columnas_b)]
          for i in range(filas_a)]
 
-    return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}as_b)]
+    return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}b}", "resultado": C}as_b)]
          for i in range(filas_a)]
 
     return {"dimensiones": f"{filas_a}x{columnas_b}", "resultado": C}
