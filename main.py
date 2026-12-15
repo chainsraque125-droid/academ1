@@ -18,6 +18,10 @@ load_dotenv()
 
 app = FastAPI(title="API de Matrices")
 
+@app.get("/")
+def inicio():
+    return {"mensaje": "API funcionando"}
+
 CLAVE = os.getenv("CLAVE_SECRETA")
 DB_CONFIG = {
     "host": os.getenv("DB_HOST"),
